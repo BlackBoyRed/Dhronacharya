@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Red Team Assessment Report — {{ session.target }}</title>
+<style>
+:root {
+  --bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--surface3:#21262d;
+  --border:#30363d;--text:#e6edf3;--muted:#7d8590;--accent:#58a6ff;
+  --critical:#dc2626;--high:#ea580c;--medium:#d97706;--low:#2563eb;--info:#0891b2;--ok:#22c55e;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;line-height:1.6}
+a{color:var(--accent);text-decoration:none}
+code{font-family:'Cascadia Code','Fira Code',monospace;background:var(--surface2);padding:2px 6px;border-radius:4px;font-size:12px}
+pre{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;font-size:12px;white-space:pre-wrap;word-break:break-all}
+.container{max-width:1240px;margin:0 auto;padding:28px}
+
+/* ── Header ── */
+.rpt-header{background:linear-gradient(135deg,#0d1117 0%,#161b22 55%,#1a1f2e 100%);border:1px solid var(--border);border-radius:12px;padding:40px;margin-bottom:28px;position:relative;overflow:hidden}
+.rpt-header::before{content:'';position:absolute;top:-60%;right:-8%;width:500px;height:500px;background:radial-gradient(circle,rgba(88,166,255,.06) 0%,transparent 68%);border-radius:50%}
+.conf-badge{display:inline-flex;align-items:center;gap:8px;background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.3);color:#fca5a5;padding:6px 14px;border-radius:20px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;margin-bottom:16px}
+.rpt-title{font-size:32px;font-weight:700;margin-bottom:6px}
+.rpt-sub{color:var(--muted);font-size:16px;margin-bottom:24px}
+.hdr-meta{display:flex;gap:28px;flex-wrap:wrap}
+.meta-item{display:flex;flex-direction:column;gap:2px}
+.meta-lbl{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+.meta-val{font-size:14px;font-weight:600}
+
+/* ── Risk Cards ── */
+.risk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:14px;margin-bottom:28px}
+.r-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px;text-align:center;transition:transform .15s}
+.r-card:hover{transform:translateY(-2px)}
+.r-card .num{font-size:34px;font-weight:700;line-height:1;margin-bottom:3px}
+.r-card .lbl{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+.r-card.rc-critical{border-color:rgba(220,38,38,.4)} .r-card.rc-critical .num{color:var(--critical)}
+.r-card.rc-high{border-color:rgba(234,88,12,.4)}     .r-card.rc-high .num{color:var(--high)}
+.r-card.rc-medium{border-color:rgba(217,119,6,.4)}   .r-card.rc-medium .num{color:var(--medium)}
+.r-card.rc-low{border-color:rgba(37,99,235,.4)}      .r-card.rc-low .num{color:var(--low)}
+.r-card.rc-info{border-color:rgba(8,145,178,.4)}     .r-card.rc-info .num{color:var(--info)}
+.r-card.rc-overall{border-color:rgba(88,166,255,.4)} .r-card.rc-overall .num{font-size:20px;padding:4px 0}
+.r-card.rc-cvss{border-color:rgba(88,166,255,.3)}    .r-card.rc-cvss .num{font-size:26px}
+
+/* ── CVSS Gauge ── */
+.cvss-gauge-wrap{position:relative;display:inline-block;width:100px;height:60px;overflow:hidden;margin:0 auto 4px}
+.cvss-gauge-bg{width:100px;height:100px;border-radius:50%;border:8px solid var(--surface2);border-bottom-color:transparent;border-left-color:transparent;transform:rotate(45deg)}
+.cvss-gauge-fill{position:absolute;top:0;left:0;width:100px;height:100px;border-radius:50%;border:8px solid transparent;border-bottom-color:transparent;border-left-color:transparent;transform-origin:50% 50%}
+.cvss-number{font-size:22px;font-weight:700;text-align:center}
+
+/* ── Section ── */
+.section{margin-bottom:32px}
+.sec-hdr{display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+.sec-title{font-size:20px;font-weight:600}
+.sec-badge{background:var(--surface2);border:1px solid var(--border);padding:2px 10px;border-radius:12px;font-size:12px;color:var(--muted)}
+
+/* ── Finding Cards ── */
+.finding-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:14px;overflow:hidden;transition:box-shadow .15s}
+.finding-card:hover{box-shadow:0 4px 22px rgba(0,0,0,.35)}
+.fc-head{padding:14px 18px;display:flex;align-items:flex-start;gap:10px}
+.sev-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;white-space:nowrap;flex-shrink:0}
+.sb-critical{background:rgba(220,38,38,.15);color:#fca5a5;border:1px solid rgba(220,38,38,.3)}
+.sb-high{background:rgba(234,88,12,.15);color:#fdba74;border:1px solid rgba(234,88,12,.3)}
+.sb-medium{background:rgba(217,119,6,.15);color:#fcd34d;border:1px solid rgba(217,119,6,.3)}
+.sb-low{background:rgba(37,99,235,.15);color:#93c5fd;border:1px solid rgba(37,99,235,.3)}
+.sb-info{background:rgba(8,145,178,.15);color:#67e8f9;border:1px solid rgba(8,145,178,.3)}
+.fc-title{font-size:15px;font-weight:600;flex:1}
+.fc-meta{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto;flex-shrink:0;align-items:center}
+.tag{background:var(--surface2);border:1px solid var(--border);padding:2px 7px;border-radius:4px;font-size:11px;color:var(--muted)}
+.cvss-pill{padding:3px 9px;border-radius:5px;font-size:11px;font-weight:700;border:1px solid;cursor:help}
+.cve-tag{background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:#fca5a5;padding:3px 9px;border-radius:4px;font-size:11px;font-weight:600}
+.fc-body{padding:0 18px 16px;border-top:1px solid var(--border)}
+.field{margin-top:10px}
+.field-lbl{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:3px}
+.rec-box{background:rgba(34,197,94,.05);border:1px solid rgba(34,197,94,.2);border-radius:6px;padding:10px;margin-top:6px;color:#86efac;font-size:13px}
+.cvss-detail{background:var(--surface3);border:1px solid var(--border);border-radius:6px;padding:10px;margin-top:8px;font-size:12px}
+.cvss-vector{font-family:monospace;font-size:11px;color:var(--accent);word-break:break-all}
+.cvss-metrics{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.cvss-metric{background:var(--surface2);border:1px solid var(--border);padding:2px 8px;border-radius:4px;font-size:11px}
+.cvss-metric span{color:var(--muted)}
+
+/* ── Attack Chain ── */
+.chain-card{background:var(--surface);border:1px solid rgba(220,38,38,.25);border-radius:12px;margin-bottom:28px;overflow:hidden}
+.chain-hdr{background:linear-gradient(135deg,rgba(220,38,38,.1),rgba(220,38,38,.03));padding:20px 24px;border-bottom:1px solid rgba(220,38,38,.2);display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.chain-title{font-size:18px;font-weight:700;flex:1}
+.chain-pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chain-pill{padding:4px 12px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid}
+.cp-impact-Critical{background:rgba(220,38,38,.15);color:#fca5a5;border-color:rgba(220,38,38,.3)}
+.cp-impact-High{background:rgba(234,88,12,.15);color:#fdba74;border-color:rgba(234,88,12,.3)}
+.cp-impact-Medium{background:rgba(217,119,6,.15);color:#fcd34d;border-color:rgba(217,119,6,.3)}
+.cp-expl-Easy{background:rgba(220,38,38,.12);color:#fca5a5;border-color:rgba(220,38,38,.25)}
+.cp-expl-Moderate{background:rgba(217,119,6,.12);color:#fcd34d;border-color:rgba(217,119,6,.25)}
+.cp-expl-Difficult{background:rgba(34,197,94,.12);color:#86efac;border-color:rgba(34,197,94,.25)}
+.chain-body{padding:24px}
+.chain-objective{color:var(--muted);margin-bottom:20px;font-size:13px}
+
+/* Kill-chain timeline */
+.kc-timeline{position:relative;padding-left:36px}
+.kc-timeline::before{content:'';position:absolute;left:14px;top:0;bottom:0;width:2px;background:linear-gradient(to bottom,var(--critical),rgba(220,38,38,.1))}
+.kc-step{position:relative;margin-bottom:20px}
+.kc-step:last-child{margin-bottom:0}
+.kc-dot{position:absolute;left:-28px;top:4px;width:14px;height:14px;border-radius:50%;border:2px solid var(--surface);flex-shrink:0}
+.kc-head{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.kc-num{font-size:11px;font-weight:700;color:var(--muted);min-width:24px}
+.kc-tactic{font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px;border:1px solid}
+.kc-technique{font-size:11px;color:var(--muted);font-family:monospace}
+.kc-action{font-size:13px;font-weight:600;color:var(--text)}
+.kc-outcome{font-size:12px;color:var(--muted);margin-top:2px}
+.kc-tools{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.kc-tool{background:var(--surface2);border:1px solid var(--border);padding:1px 7px;border-radius:4px;font-size:11px;font-family:monospace;color:var(--accent)}
+.chain-finding-ref{font-size:11px;color:var(--muted);font-style:italic;margin-top:2px}
+
+.chain-section{margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.chain-section-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px}
+.mit-item{display:flex;gap:8px;margin-bottom:6px;align-items:flex-start}
+.mit-icon{color:var(--ok);flex-shrink:0}
+.alt-chain{font-size:13px;color:var(--muted);margin-bottom:4px;padding-left:12px;border-left:2px solid var(--border)}
+.exec-summary{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:14px;font-size:13px;line-height:1.7;color:#cdd9e5}
+
+/* ── AI Analysis ── */
+.ai-card{background:var(--surface);border:1px solid rgba(88,166,255,.2);border-radius:10px;margin-bottom:18px;overflow:hidden}
+.ai-card-hdr{background:linear-gradient(135deg,rgba(88,166,255,.07),rgba(88,166,255,.02));padding:12px 18px;border-bottom:1px solid rgba(88,166,255,.15);display:flex;align-items:center;gap:10px}
+.ai-phase-lbl{font-size:13px;font-weight:600;color:var(--accent)}
+.ai-model{font-size:11px;color:var(--muted);margin-left:auto}
+.ai-body{padding:18px}
+.ai-content{white-space:pre-wrap;font-size:13px;line-height:1.7;color:#cdd9e5}
+
+/* ── Tool Outputs ── */
+.tool-wrap{background:var(--surface2);border:1px solid var(--border);border-radius:8px;margin-bottom:10px;overflow:hidden}
+.tool-hdr{padding:7px 13px;background:rgba(255,255,255,.03);border-bottom:1px solid var(--border);font-size:12px;font-weight:600;color:var(--accent);display:flex;justify-content:space-between}
+.tool-body{padding:10px 13px;font-size:11px;font-family:monospace;max-height:280px;overflow-y:auto;color:#a8b3c1;white-space:pre-wrap;word-break:break-all}
+
+/* ── TOC ── */
+.toc{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px;margin-bottom:28px}
+.toc-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:10px}
+.toc-list{list-style:none}
+.toc-list li{padding:3px 0;border-bottom:1px solid rgba(48,54,61,.5)}
+.toc-list li:last-child{border-bottom:none}
+.toc-list a{color:var(--muted);font-size:13px}
+.toc-list a:hover{color:var(--accent)}
+
+/* ── Footer ── */
+.rpt-footer{text-align:center;padding:28px;color:var(--muted);font-size:12px;border-top:1px solid var(--border);margin-top:28px}
+
+@media(max-width:768px){
+  .hdr-meta,.chain-pills{gap:14px}
+  .risk-grid{grid-template-columns:repeat(3,1fr)}
+  .fc-head{flex-direction:column}
+  .fc-meta{margin-left:0}
+}
+@media print{body{background:#fff;color:#000}.finding-card,.ai-card,.chain-card{border-color:#ccc}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- ══ HEADER ══════════════════════════════════════════════════════════════ -->
+<div class="rpt-header">
+  <div class="conf-badge">🔴 CONFIDENTIAL — AUTHORIZED ASSESSMENT</div>
+  <div class="rpt-title">Red Team Assessment Report</div>
+  <div class="rpt-sub">{{ session.module_id|upper|replace('_',' ') }} — {{ session.target }}</div>
+  <div class="hdr-meta">
+    <div class="meta-item"><span class="meta-lbl">Target</span><span class="meta-val">{{ session.target }}</span></div>
+    <div class="meta-item"><span class="meta-lbl">Type</span><span class="meta-val">{{ session.module_id|upper|replace('_',' ') }}</span></div>
+    <div class="meta-item"><span class="meta-lbl">Overall Risk</span><span class="meta-val" style="color:{{ risk_color }}">{{ overall_risk }}</span></div>
+    <div class="meta-item"><span class="meta-lbl">Findings</span><span class="meta-val">{{ total_findings }}</span></div>
+    {% if avg_cvss %}<div class="meta-item"><span class="meta-lbl">Avg CVSS</span><span class="meta-val" style="color:{{ avg_cvss|cvss_color }}">{{ avg_cvss }}</span></div>{% endif %}
+    {% if max_cvss %}<div class="meta-item"><span class="meta-lbl">Max CVSS</span><span class="meta-val" style="color:{{ max_cvss|cvss_color }}">{{ max_cvss }}</span></div>{% endif %}
+    <div class="meta-item"><span class="meta-lbl">Duration</span><span class="meta-val">{{ duration }}</span></div>
+    <div class="meta-item"><span class="meta-lbl">Generated</span><span class="meta-val">{{ generated_at }}</span></div>
+    {% if session.scope %}<div class="meta-item"><span class="meta-lbl">Scope</span><span class="meta-val">{{ session.scope }}</span></div>{% endif %}
+  </div>
+</div>
+
+<!-- ══ RISK CARDS ══════════════════════════════════════════════════════════ -->
+<div class="risk-grid">
+  <div class="r-card rc-overall">
+    <div class="num" style="color:{{ risk_color }}">{{ overall_risk }}</div>
+    <div class="lbl">Overall Risk</div>
+  </div>
+  <div class="r-card rc-critical"><div class="num">{{ counts.critical }}</div><div class="lbl">Critical</div></div>
+  <div class="r-card rc-high">    <div class="num">{{ counts.high }}</div>    <div class="lbl">High</div></div>
+  <div class="r-card rc-medium">  <div class="num">{{ counts.medium }}</div>  <div class="lbl">Medium</div></div>
+  <div class="r-card rc-low">     <div class="num">{{ counts.low }}</div>     <div class="lbl">Low</div></div>
+  <div class="r-card rc-info">    <div class="num">{{ counts.info }}</div>    <div class="lbl">Info</div></div>
+  {% if avg_cvss %}
+  <div class="r-card rc-cvss">
+    <div class="num" style="color:{{ avg_cvss|cvss_color }}">{{ avg_cvss }}</div>
+    <div class="lbl">Avg CVSS ({{ cvss_scored_count }} scored)</div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ══ TABLE OF CONTENTS ══════════════════════════════════════════════════ -->
+<div class="toc">
+  <div class="toc-title">📋 Table of Contents</div>
+  <ul class="toc-list">
+    <li><a href="#findings">1. Vulnerability Findings ({{ total_findings }})</a></li>
+    {% if attack_chain %}<li><a href="#attack-chain">2. Attack Chain</a></li>{% endif %}
+    {% if ai_findings %}<li><a href="#ai-analysis">3. AI Phase Analysis</a></li>{% endif %}
+    {% if session.tool_outputs %}<li><a href="#tool-outputs">4. Tool Outputs</a></li>{% endif %}
+    {% if session.notes %}<li><a href="#notes">5. Notes</a></li>{% endif %}
+  </ul>
+</div>
+
+<!-- ══ FINDINGS ══════════════════════════════════════════════════════════ -->
+<div class="section" id="findings">
+  <div class="sec-hdr">
+    <span class="sec-title">🔍 Vulnerability Findings</span>
+    <span class="sec-badge">{{ total_findings }} total</span>
+  </div>
+
+  {% if findings %}
+    {% for f in findings %}
+    <div class="finding-card">
+      <div class="fc-head">
+        <span class="sev-badge sb-{{ f.severity|lower }}">{{ f.severity|upper }}</span>
+        <span class="fc-title">{{ f.title }}</span>
+        <div class="fc-meta">
+          {% if f.cvss_score is not none %}
+          <span class="cvss-pill" title="{{ f.cvss_vector or '' }}"
+                style="background:{{ f.cvss_score|cvss_color }}22;color:{{ f.cvss_score|cvss_color }};border-color:{{ f.cvss_score|cvss_color }}55">
+            CVSS&nbsp;{{ "%.1f"|format(f.cvss_score) }}&nbsp;{{ f.cvss_score|cvss_label }}
+          </span>
+          {% endif %}
+          {% if f.cve %}<span class="cve-tag">{{ f.cve }}</span>{% endif %}
+          {% if f.tool %}<span class="tag">{{ f.tool }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="fc-body">
+        {% if f.description %}
+        <div class="field">
+          <div class="field-lbl">Description</div>
+          <div>{{ f.description }}</div>
+        </div>
+        {% endif %}
+        {% if f.evidence %}
+        <div class="field">
+          <div class="field-lbl">Evidence</div>
+          <pre>{{ f.evidence }}</pre>
+        </div>
+        {% endif %}
+        {% if f.cvss_score is not none %}
+        <div class="field">
+          <div class="field-lbl">CVSS v3.1 Score</div>
+          <div class="cvss-detail">
+            {% if f.cvss_vector %}<div class="cvss-vector">{{ f.cvss_vector }}</div>{% endif %}
+            {% if f.cvss_rationale %}<div style="margin-top:6px;color:#a8b3c1;font-size:12px">{{ f.cvss_rationale }}</div>{% endif %}
+          </div>
+        </div>
+        {% endif %}
+        {% if f.recommendation %}
+        <div class="field">
+          <div class="field-lbl">Recommendation</div>
+          <div class="rec-box">✅ {{ f.recommendation }}</div>
+        </div>
+        {% endif %}
+        {% if f.tags %}
+        <div class="field" style="margin-top:8px">
+          {% for t in f.tags %}<span class="tag">{{ t }}</span> {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div style="text-align:center;padding:40px;color:var(--muted)">No findings recorded.</div>
+  {% endif %}
+</div>
+
+<!-- ══ ATTACK CHAIN ══════════════════════════════════════════════════════ -->
+{% if attack_chain %}
+<div class="section" id="attack-chain">
+  <div class="sec-hdr">
+    <span class="sec-title">⛓ Attack Chain</span>
+    <span class="sec-badge">{{ attack_chain.steps|length }} steps</span>
+  </div>
+
+  <div class="chain-card">
+    <div class="chain-hdr">
+      <div>
+        <div class="chain-title">{{ attack_chain.title }}</div>
+        <div class="chain-objective">🎯 {{ attack_chain.objective }}</div>
+      </div>
+      <div class="chain-pills">
+        <span class="chain-pill cp-impact-{{ attack_chain.impact }}">Impact: {{ attack_chain.impact }}</span>
+        <span class="chain-pill cp-expl-{{ attack_chain.exploitability }}">Exploitability: {{ attack_chain.exploitability }}</span>
+      </div>
+    </div>
+
+    <div class="chain-body">
+      {% if attack_chain.executive_summary %}
+      <div class="exec-summary" style="margin-bottom:20px">
+        <strong>Executive Summary</strong><br>{{ attack_chain.executive_summary }}
+      </div>
+      {% endif %}
+
+      {% if attack_chain.steps %}
+      <div class="chain-section-title">Kill Chain</div>
+      <div class="kc-timeline">
+        {% for step in attack_chain.steps %}
+        <div class="kc-step">
+          <div class="kc-dot" style="background:{{ step.tactic|tactic_color }}"></div>
+          <div class="kc-head">
+            <span class="kc-num">{{ "%02d"|format(step.step) }}</span>
+            <span class="kc-tactic"
+                  style="background:{{ step.tactic|tactic_color }}22;color:{{ step.tactic|tactic_color }};border-color:{{ step.tactic|tactic_color }}55">
+              {{ step.tactic }}
+            </span>
+            {% if step.technique %}<span class="kc-technique">{{ step.technique }}</span>{% endif %}
+          </div>
+          <div class="kc-action">{{ step.action }}</div>
+          {% if step.outcome %}<div class="kc-outcome">→ {{ step.outcome }}</div>{% endif %}
+          {% if step.finding %}<div class="chain-finding-ref">Finding: {{ step.finding }}</div>{% endif %}
+          {% if step.tools %}
+          <div class="kc-tools">{% for t in step.tools %}<span class="kc-tool">{{ t }}</span>{% endfor %}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if attack_chain.mitigations %}
+      <div class="chain-section">
+        <div class="chain-section-title">Chain-Breaking Mitigations</div>
+        {% for m in attack_chain.mitigations %}
+        <div class="mit-item"><span class="mit-icon">✅</span><span>{{ m }}</span></div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% if attack_chain.alternative_chains %}
+      <div class="chain-section">
+        <div class="chain-section-title">Alternative Attack Paths</div>
+        {% for alt in attack_chain.alternative_chains %}
+        <div class="alt-chain">{{ alt }}</div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ══ AI ANALYSIS ══════════════════════════════════════════════════════ -->
+{% if ai_findings %}
+<div class="section" id="ai-analysis">
+  <div class="sec-hdr">
+    <span class="sec-title">🤖 AI Phase Analysis</span>
+    <span class="sec-badge">{{ ai_findings|length }} phases</span>
+  </div>
+  {% for entry in ai_findings %}
+  <div class="ai-card">
+    <div class="ai-card-hdr">
+      <span>🔎</span>
+      <span class="ai-phase-lbl">{{ entry.phase_name|default(entry.phase)|upper }}</span>
+      {% if entry.model %}<span class="ai-model">{{ entry.model }}</span>{% endif %}
+    </div>
+    <div class="ai-body"><div class="ai-content">{{ entry.analysis }}</div></div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- ══ TOOL OUTPUTS ══════════════════════════════════════════════════════ -->
+{% if session.tool_outputs %}
+<div class="section" id="tool-outputs">
+  <div class="sec-hdr">
+    <span class="sec-title">🛠 Tool Outputs</span>
+    <span class="sec-badge">{{ session.tool_outputs|length }} tools</span>
+  </div>
+  {% for tool, outputs in session.tool_outputs.items() %}
+  <div class="tool-wrap">
+    <div class="tool-hdr">
+      <span>$ {{ tool }}</span>
+      <span style="color:var(--muted)">{{ outputs|length }} run(s)</span>
+    </div>
+    <div class="tool-body">{% for o in outputs %}{{ o }}{% if not loop.last %}
+---
+{% endif %}{% endfor %}</div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- ══ NOTES ══════════════════════════════════════════════════════════════ -->
+{% if session.notes %}
+<div class="section" id="notes">
+  <div class="sec-hdr"><span class="sec-title">📝 Notes</span></div>
+  <div class="ai-card"><div class="ai-body"><div class="ai-content">{{ session.notes }}</div></div></div>
+</div>
+{% endif %}
+
+<div class="rpt-footer">
+  <p>🔴 This report is confidential and intended solely for the authorized recipient.</p>
+  <p style="margin-top:6px">Generated by <strong>Red Team AI Copilot v2</strong> — {{ generated_at }}</p>
+</div>
+
+</div><!-- /container -->
+</body>
+</html>

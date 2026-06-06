@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Executive Summary — {{ session.target }}</title>
+<style>
+  :root {
+    --bg:       #0f1117;
+    --surface:  #181c26;
+    --border:   #252a38;
+    --text:     #e2e8f0;
+    --muted:    #64748b;
+    --accent:   #3b82f6;
+    --critical: #dc2626;
+    --high:     #ea580c;
+    --medium:   #d97706;
+    --low:      #2563eb;
+    --info:     #0891b2;
+    --green:    #16a34a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── Cover page ── */
+  .cover {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 60px 80px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+  .cover::before {
+    content: "";
+    position: absolute;
+    top: -160px; right: -160px;
+    width: 500px; height: 500px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(59,130,246,.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .cover-label {
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 28px;
+  }
+  .cover h1 {
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 10px;
+  }
+  .cover h1 span { color: var(--accent); }
+  .cover-sub {
+    font-size: 18px;
+    color: var(--muted);
+    margin-bottom: 48px;
+  }
+  .cover-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 24px;
+    margin-bottom: 56px;
+  }
+  .cover-meta-item label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .cover-meta-item span { font-size: 15px; font-weight: 500; }
+  .risk-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    border: 1px solid;
+  }
+  .disclaimer {
+    margin-top: auto;
+    font-size: 11px;
+    color: var(--muted);
+    padding-top: 32px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Page layout ── */
+  .page { padding: 56px 80px; border-bottom: 1px solid var(--border); }
+  .page-title {
+    font-size: 11px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 32px;
+  }
+  h2 { font-size: 24px; font-weight: 600; margin-bottom: 20px; }
+  h3 { font-size: 16px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+  p  { color: var(--muted); line-height: 1.7; margin-bottom: 12px; }
+
+  /* ── KPI cards ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 16px;
+    text-align: center;
+  }
+  .kpi-num {
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+
+  /* ── Severity bar ── */
+  .sev-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 24px; }
+  .sev-seg { height: 100%; }
+
+  /* ── Finding cards (executive view) ── */
+  .finding-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin-bottom: 12px;
+    border-left: 3px solid;
+  }
+  .finding-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+  .sev-pill {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .finding-title { font-size: 15px; font-weight: 600; }
+  .finding-desc { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .finding-rec {
+    font-size: 13px;
+    background: rgba(59,130,246,.06);
+    border: 1px solid rgba(59,130,246,.15);
+    border-radius: 6px;
+    padding: 8px 12px;
+    color: #93c5fd;
+  }
+  .finding-rec::before { content: "→ "; font-weight: 600; }
+
+  /* ── Risk matrix prose ── */
+  .risk-prose {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  .risk-prose h3 { color: var(--accent); margin-bottom: 8px; }
+
+  /* ── Footer ── */
+  .footer {
+    text-align: center;
+    padding: 32px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  @media print {
+    body { background: #fff; color: #111; }
+    .cover, .page { border: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── Cover ── -->
+<div class="cover">
+  <div class="cover-label">Confidential — Executive Summary</div>
+  <h1>Security Assessment<br><span>{{ session.target }}</span></h1>
+  <div class="cover-sub">{{ session.module_id | replace("_", " ") | title }} — {{ generated_at }}</div>
+
+  <div class="cover-meta">
+    <div class="cover-meta-item">
+      <label>Target</label>
+      <span>{{ session.target }}</span>
+    </div>
+    <div class="cover-meta-item">
+      <label>Scope</label>
+      <span>{{ session.scope or "All assets" }}</span>
+    </div>
+    <div class="cover-meta-item">
+      <label>Duration</label>
+      <span>{{ duration }}</span>
+    </div>
+    <div class="cover-meta-item">
+      <label>Total Findings</label>
+      <span>{{ total_findings }}</span>
+    </div>
+  </div>
+
+  <div>
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px;text-transform:uppercase;letter-spacing:.1em;">Overall Risk Rating</div>
+    <div class="risk-badge" style="color:{{ risk_color }};border-color:{{ risk_color }}20;background:{{ risk_color }}10;">
+      <span style="width:10px;height:10px;border-radius:50%;background:{{ risk_color }};display:inline-block;flex-shrink:0;"></span>
+      {{ overall_risk }}
+    </div>
+  </div>
+
+  <div class="disclaimer">
+    This document is confidential and intended solely for the client. Redistribution is prohibited.
+    Assessment conducted on {{ generated_at }}.
+  </div>
+</div>
+
+<!-- ── KPI Summary ── -->
+<div class="page">
+  <div class="page-title">01 — Risk Overview</div>
+  <h2>Findings at a Glance</h2>
+
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-num" style="color:var(--critical)">{{ counts.critical }}</div>
+      <div class="kpi-label">Critical</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-num" style="color:var(--high)">{{ counts.high }}</div>
+      <div class="kpi-label">High</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-num" style="color:var(--medium)">{{ counts.medium }}</div>
+      <div class="kpi-label">Medium</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-num" style="color:var(--low)">{{ counts.low }}</div>
+      <div class="kpi-label">Low</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-num" style="color:var(--muted)">{{ counts.info }}</div>
+      <div class="kpi-label">Info</div>
+    </div>
+  </div>
+
+  {% set total_sev = (counts.critical + counts.high + counts.medium + counts.low + counts.info) | float %}
+  {% if total_sev > 0 %}
+  <div class="sev-bar">
+    {% if counts.critical %}<div class="sev-seg" style="width:{{ (counts.critical/total_sev*100)|round(1) }}%;background:var(--critical)"></div>{% endif %}
+    {% if counts.high %}<div class="sev-seg" style="width:{{ (counts.high/total_sev*100)|round(1) }}%;background:var(--high)"></div>{% endif %}
+    {% if counts.medium %}<div class="sev-seg" style="width:{{ (counts.medium/total_sev*100)|round(1) }}%;background:var(--medium)"></div>{% endif %}
+    {% if counts.low %}<div class="sev-seg" style="width:{{ (counts.low/total_sev*100)|round(1) }}%;background:var(--low)"></div>{% endif %}
+    {% if counts.info %}<div class="sev-seg" style="width:{{ (counts.info/total_sev*100)|round(1) }}%;background:var(--info)"></div>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if avg_cvss %}
+  <div style="display:flex;gap:32px;margin-top:8px;">
+    <span style="font-size:13px;color:var(--muted)">Average CVSS: <strong style="color:{{ avg_cvss | cvss_color }}">{{ avg_cvss }}</strong></span>
+    <span style="font-size:13px;color:var(--muted)">Max CVSS: <strong style="color:{{ max_cvss | cvss_color }}">{{ max_cvss }}</strong></span>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── Business Risk Narrative ── -->
+<div class="page">
+  <div class="page-title">02 — Business Impact</div>
+  <h2>Key Risk Areas</h2>
+
+  {% set crit_high = findings | selectattr("severity", "in", ["critical","high"]) | list %}
+  {% if crit_high %}
+  <div class="risk-prose">
+    <h3>Immediate Action Required</h3>
+    <p>
+      {{ crit_high | length }} critical/high severity finding(s) were identified that pose immediate risk
+      to the organisation. These issues should be addressed within 7–14 days.
+    </p>
+  </div>
+  {% for f in crit_high[:6] %}
+  <div class="finding-card" style="border-left-color:{{ f.severity | severity_color }}">
+    <div class="finding-header">
+      <span class="sev-pill" style="background:{{ f.severity | severity_color }}20;color:{{ f.severity | severity_color }}">
+        {{ f.severity | upper }}
+      </span>
+      <span class="finding-title">{{ f.title }}</span>
+    </div>
+    <p class="finding-desc">{{ f.description }}</p>
+    {% if f.recommendation %}
+    <div class="finding-rec">{{ f.recommendation }}</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% if crit_high | length > 6 %}
+  <p style="font-size:13px;color:var(--muted);margin-top:8px;">… and {{ crit_high|length - 6 }} more. See the Technical Report for full details.</p>
+  {% endif %}
+  {% else %}
+  <div class="risk-prose">
+    <h3 style="color:var(--green)">No Critical or High Findings</h3>
+    <p>No immediate critical risks were identified during this assessment period.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── Remediation Priorities ── -->
+<div class="page">
+  <div class="page-title">03 — Recommendations</div>
+  <h2>Remediation Priorities</h2>
+
+  <div class="risk-prose">
+    <h3>Immediate (0–14 days)</h3>
+    <p>Address all Critical and High findings. Patch known CVEs, rotate exposed credentials, and disable insecure services.</p>
+  </div>
+  <div class="risk-prose">
+    <h3>Short Term (15–30 days)</h3>
+    <p>Remediate Medium severity issues. Implement missing security headers, tighten access controls, and review authentication flows.</p>
+  </div>
+  <div class="risk-prose">
+    <h3>Long Term (30–90 days)</h3>
+    <p>Address Low and Informational findings. Conduct developer security training, implement a vulnerability management programme, and schedule follow-up assessments.</p>
+  </div>
+</div>
+
+<div class="footer">
+  Generated by Red Team AI Copilot v3 &nbsp;|&nbsp; {{ generated_at }} &nbsp;|&nbsp; Confidential
+</div>
+</body>
+</html>
